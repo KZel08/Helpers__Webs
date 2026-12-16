@@ -84,10 +84,6 @@ export function ServiceMarketplaceCard({
           {title}
         </h3>
 
-        {helperName && (
-          <p className="text-xs text-muted-foreground mt-1.5">by {helperName}</p>
-        )}
-
         {service.description && (
           <p className="text-sm text-muted-foreground mt-2 line-clamp-2 leading-relaxed">
             {service.description}

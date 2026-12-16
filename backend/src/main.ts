@@ -1,4 +1,5 @@
 import { NestFactory, Reflector } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { ValidationPipe, ClassSerializerInterceptor, Logger } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
@@ -8,19 +9,47 @@ import compression = require('compression');
 import cookieParser from 'cookie-parser';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
+import {
+  IdempotencyInterceptor,
+  ObservabilityInterceptor,
+} from './common/interceptors/observability.interceptor';
+import { AppLoggerService } from './common/logger/logger.service';
+import { CacheService } from './common/cache/cache.module';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
-    logger: ['error', 'warn', 'log', 'debug'],
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bufferLogs: true,
   });
+
+  const appLogger = app.get(AppLoggerService);
+  app.useLogger(appLogger);
+
+  // Enable graceful shutdown on SIGTERM / SIGINT
+  app.enableShutdownHooks();
+
+  // Trust reverse proxy headers (X-Forwarded-For, X-Forwarded-Proto)
+  app.set('trust proxy', 1);
 
   const configService = app.get(ConfigService);
   const port = configService.get<number>('PORT') ?? 3000;
   const frontendUrl = configService.get<string>('FRONTEND_URL');
   const nodeEnv = configService.get<string>('NODE_ENV') ?? 'development';
 
-  // Security
-  app.use(helmet.default());
+  // Security headers + CSP
+  app.use(
+    helmet.default({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'", "'unsafe-inline'", 'https://checkout.razorpay.com'],
+          frameSrc: ["'self'", 'https://api.razorpay.com', 'https://checkout.razorpay.com'],
+          imgSrc: ["'self'", 'data:', 'https://res.cloudinary.com'],
+          connectSrc: ["'self'", 'https://api.razorpay.com'],
+        },
+      },
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
   app.use(compression());
   app.use(cookieParser());
 
@@ -37,7 +66,7 @@ async function bootstrap() {
     origin: allowedOrigins,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Request-Id'],
   });
 
   // Global prefix
@@ -55,6 +84,9 @@ async function bootstrap() {
 
   // Global Interceptors
   const reflector = app.get(Reflector);
+  const cacheService = app.get(CacheService);
+  app.useGlobalInterceptors(new ObservabilityInterceptor(appLogger));
+  app.useGlobalInterceptors(new IdempotencyInterceptor(cacheService));
   app.useGlobalInterceptors(new ClassSerializerInterceptor(reflector));
   app.useGlobalInterceptors(new ResponseInterceptor());
 

@@ -1,13 +1,18 @@
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { envValidationSchema } from './config/env.validation';
 
-// Domain modules
+// Cross-cutting infrastructure modules
 import { PrismaModule } from './prisma/prisma.module';
+import { LoggerModule } from './common/logger/logger.module';
+import { CacheModule } from './common/cache/cache.module';
+import { FeatureFlagsModule } from './common/flags/feature-flags.module';
+
+// Domain modules
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { HelpersModule } from './helpers/helpers.module';
@@ -31,15 +36,21 @@ import { AdminModule } from './admin/admin.module';
       validationSchema: envValidationSchema,
     }),
 
-    // Rate limiting
-    ThrottlerModule.forRoot([
-      {
-        ttl: 60000, // 1 minute in ms
-        limit: 100,
-      },
-    ]),
+    // Rate limiting (env-driven)
+    ThrottlerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => [
+        {
+          ttl: (config.get<number>('THROTTLE_TTL') ?? 60) * 1000,
+          limit: config.get<number>('THROTTLE_LIMIT') ?? 100,
+        },
+      ],
+    }),
 
-    // Database
+    // Infrastructure
+    LoggerModule,
+    CacheModule,
+    FeatureFlagsModule,
     PrismaModule,
 
     // Domain modules

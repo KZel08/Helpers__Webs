@@ -1,126 +1,91 @@
 # Architecture Documentation
 
-## High-Level Architecture
+This document describes the current architecture in the checked-in repository rather than a future-state design. It reflects what is implemented and what is still incomplete.
 
-The system follows a modular, layered architecture:
+## Current system shape
 
-- Frontend client for users and admins
-- Backend API server for business logic
-- PostgreSQL database for persistent data
-- Integration services for authentication, payments, media, and notifications
+The repository is split into two application areas:
 
-## Request Flow
+- `backend/`: NestJS + TypeScript + Prisma + PostgreSQL
+- `frontend/`: Vite + React + TypeScript
 
-```text
-Client -> API Gateway / Backend Router -> Auth / Modules -> Prisma -> PostgreSQL
-                                  -> Payment Service
-                                  -> Notification Service
-                                  -> Storage Service
-```
+The backend exposes the API layer. The frontend consumes it with native `fetch` calls and a shared client in `frontend/src/lib/api.ts`.
 
-## Authentication Flow
+## High-level flow
 
 ```text
-User submits credentials or OAuth token
--> Auth module validates input
--> JWT access token and refresh token issued
--> Protected routes verify access token via guards
--> Refresh token endpoint rotates session tokens when needed
+Browser / frontend app
+  -> fetch wrapper with JWT injection and refresh-on-401 behavior
+  -> NestJS REST API
+  -> Prisma ORM
+  -> PostgreSQL
 ```
 
-## Backend Module Design
+## Frontend architecture
 
-The backend should follow a layered structure for production readiness:
+The current frontend is a client-side app that stores JWTs in `localStorage` and exposes a central API abstraction:
+
+- `AuthProvider` manages auth state and token lifecycle
+- `apiFetch()` adds bearer tokens and retries on `401`
+- hooks such as `useCategories`, `useServices`, and `useService` fetch live data
+- the app shell in `frontend/src/app/App.tsx` mixes live data with static presentation/demo content
+
+Current reality:
+
+- auth is live
+- categories are live
+- services are live
+- booking, address, payment, helper onboarding, and admin UI flows are still partial or static in the app shell
+
+## Backend architecture
+
+The backend follows the NestJS modular pattern with layered service/repository/business logic separation.
+
+Current modules and responsibilities include:
+
+- `auth/`: registration, login, verification, refresh, logout, password reset
+- `users/`: customer profile and address CRUD with ownership checks
+- `services/`: catalog and helper service creation/management
+- `bookings/`: booking validation, status logic, customer/helper rules
+- `payments/`: payment order creation, verification, duplicate/cancelled-booking protection
+- `service-requests/`: helper request and admin review flow
+- `admin/`: admin statistics, service request review, category management, helper verification
+- `notifications/`: notification-related module code exists in the app structure
+- `uploads/`: Cloudinary integration support exists but is config-dependent
+
+## Current business flow
 
 ```text
-Controller
-  -> Service
-  -> Repository
-  -> Prisma
+Customer signs up / logs in
+  -> email verification through OTP flow
+  -> access token + refresh token issued
+  -> browse services and categories
+  -> select service and address
+  -> create booking
+  -> create and verify payment order
+  -> manage booking lifecycle and status updates
 ```
 
-This keeps business logic in services while isolating persistence concerns in repositories.
+## Current gaps
 
-### Auth Module
-Handles login, registration, password reset, OAuth, and token issuance.
+The major gaps are not missing backend contracts; they are frontend integration and production readiness gaps:
 
-Suggested structure:
+- address UI is not yet wired to the live backend API
+- booking creation is still not fully connected in the frontend
+- payment checkout is not yet built end-to-end in the frontend
+- helper onboarding/KYC/document flow is not yet product-complete in the UI
+- admin UI is not yet implemented in the frontend
+- email, Razorpay, OAuth, SMS, and other external integrations remain stubbed or configuration-dependent
+
+## Deployment shape
 
 ```text
-auth/
-├── auth.controller.ts
-├── auth.service.ts
-├── auth.repository.ts
+Frontend (Vite React) -> Backend (NestJS API) -> Prisma -> PostgreSQL
 ```
 
-### User Module
-Manages customer profile data and account settings.
+The repo does not yet present a fully integrated production deployment topology; it presents a working backend API and a partial frontend integration layer.
 
-### Helper Module
-Handles helper onboarding, profile updates, verification, and documents.
+## Source of truth
 
-### Service Module
-Manages service listings, categories, pricing, and availability.
+The current implementation and verified build/test results in this workspace are the authoritative reference for architecture and status. Historical docs and older assumptions remain historical only unless the current code still matches them.
 
-### Booking Module
-Manages service requests, booking states, confirmations, and cancellations.
-
-### Payment Module
-Integrates with Razorpay and tracks payment states.
-
-### Review Module
-Supports customer feedback and ratings.
-
-### Notification Module
-Sends email, push, or SMS notifications based on events.
-
-### Upload Module
-Handles image and document uploads to cloud storage.
-
-### Support Module
-Supports admin and customer ticket management.
-
-### Admin Module
-Provides dashboards and operations for moderation and reporting.
-
-## Frontend Responsibilities
-
-- Render pages for customers, helpers, and admins
-- Manage client-side state with TanStack Query and React context
-- Call backend APIs through Axios or fetch wrappers
-- Handle forms, routing, and UI animation
-
-## Backend Responsibilities
-
-- Enforce validation and authentication
-- Protect user and payment operations
-- Expose documented REST endpoints via Swagger
-- Centralize business rules and integrations
-- Keep persistence logic inside repositories for better separation of concerns
-- Keep services focused on orchestration and business rules
-
-## Scalability Considerations
-
-- Use modular services and dependency injection
-- Add queue-based background jobs for notifications and processing
-- Cache frequently queried content with Redis
-- Separate read-heavy endpoints where necessary
-- Use environment-based configuration for secrets and deployment
-
-## Deployment Topology
-
-```text
-Users -> Frontend (React/Vite) -> API (NestJS) -> Prisma -> PostgreSQL
-                                      -> Razorpay / Google OAuth / Firebase / Cloud Storage
-```
-
-## Typical Request Sequence
-
-```text
-1. Customer logs in or signs up.
-2. Frontend calls the auth endpoint and receives JWTs.
-3. The customer browses services and creates a booking.
-4. The backend validates the booking and stores it in PostgreSQL.
-5. Payment is initiated through Razorpay.
-6. Notifications are emitted to the customer and helper after booking/payment updates.
-```

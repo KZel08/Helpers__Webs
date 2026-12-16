@@ -1,223 +1,81 @@
 # Database Documentation
 
-## Overview
+This file summarizes the logical model that matches the current application direction. The authoritative schema is the Prisma schema in the backend source, and the current implementation should be validated against that schema before making claims about the database.
 
-The application uses PostgreSQL as the primary relational database. Prisma ORM is used for schema definition, migrations, and type-safe queries, enabling a clean domain-driven data model for the marketplace.
+## Current database reality
 
-## Core Domain Model
-
-The core entities are:
+The project is using Prisma with PostgreSQL in the backend, and the current source includes core entities for:
 
 - users
+- roles and access
 - helpers
 - categories
 - services
-- service_images
 - bookings
 - payments
-- reviews
 - addresses
 - notifications
-- support_tickets
-- availability
-- roles
-- permissions
-- audit_logs
+- support tickets
+- service requests
+- uploads/media references
 
-## Entity Relationship Summary
+## Logical domain model
 
 ```text
 users 1---1 helpers
+users 1---many addresses
 users 1---many bookings
 helpers 1---many services
-services 1---many service_images
-services 1---many reviews
+categories 1---many services
+services 1---many bookings
 bookings 1---1 payments
 bookings 1---many notifications
 users 1---many support_tickets
-helpers 1---many availability
-users 1---many addresses
+helpers 1---many service requests
 ```
 
-## ERD-Style Schema Draft
+## Important current implementation notes
 
-```mermaid
-erDiagram
-    USERS ||--o| HELPERS : owns
-    USERS ||--o{ BOOKINGS : places
-    USERS ||--o{ REVIEWS : writes
-    USERS ||--o{ ADDRESSES : has
-    USERS ||--o{ NOTIFICATIONS : receives
-    USERS ||--o{ SUPPORT_TICKETS : opens
-    HELPERS ||--o{ SERVICES : offers
-    HELPERS ||--o{ AVAILABILITY : defines
-    CATEGORIES ||--o{ SERVICES : classifies
-    SERVICES ||--o{ SERVICE_IMAGES : contains
-    SERVICES ||--o{ REVIEWS : receives
-    BOOKINGS ||--|| PAYMENTS : generates
-    BOOKINGS ||--o{ NOTIFICATIONS : triggers
-    ROLES ||--o{ USERS : assigns
-    ROLES ||--o{ PERMISSIONS : grants
-```
+- The backend is already enforcing address ownership rules and default-address logic at the service layer.
+- Booking behavior is implemented with role-based status checks and validation.
+- Payments include duplicate and cancelled-booking protections.
+- The database layer should be treated as the source of truth for persisted state, while the documentation should reflect the current code rather than a hypothetical future schema.
 
-## Recommended Table Design
+## Core entity groups
 
 ### users
-Stores identity, authentication, and profile metadata for customers, helpers, and admins.
-
-Suggested fields:
-- id
-- name
-- email
-- passwordHash
-- phone
-- roleId
-- avatarUrl
-- isVerified
-- createdAt
-- updatedAt
+Stores auth identity, profile data, role information, and account state.
 
 ### helpers
-Stores helper-specific onboarding and service capability data.
-
-Suggested fields:
-- id
-- userId
-- bio
-- experienceYears
-- hourlyRate
-- verificationStatus
-- documentsUrl
-- rating
-- createdAt
-- updatedAt
+Stores helper-specific onboarding and verification state.
 
 ### categories
-Defines service categories such as cleaning, plumbing, electrical, and tutoring.
-
-Suggested fields:
-- id
-- name
-- slug
-- description
-- isActive
+Stores service taxonomy and category classification.
 
 ### services
-Stores individual services offered by helpers.
-
-Suggested fields:
-- id
-- helperId
-- categoryId
-- title
-- description
-- price
-- durationMinutes
-- status
-- createdAt
-- updatedAt
-
-### service_images
-Stores media references for a service listing.
-
-Suggested fields:
-- id
-- serviceId
-- imageUrl
-- caption
-- sortOrder
+Stores the marketplace service catalog offered by verified helpers.
 
 ### bookings
-Represents booking requests and their current lifecycle state.
-
-Suggested fields:
-- id
-- customerId
-- helperId
-- serviceId
-- scheduledAt
-- status
-- notes
-- totalAmount
+Stores booking creation and lifecycle status for customer/helper interactions.
 
 ### payments
-Tracks provider-specific payment transactions for bookings.
-
-Suggested fields:
-- id
-- bookingId
-- provider
-- paymentId
-- amount
-- currency
-- status
-- paidAt
-
-### reviews
-Stores customer feedback and ratings.
-
-Suggested fields:
-- id
-- bookingId
-- reviewerId
-- revieweeId
-- rating
-- comment
-- createdAt
+Stores provider and transaction metadata for booking payments.
 
 ### addresses
-Stores user or helper location information for service matching.
-
-Suggested fields:
-- id
-- userId
-- line1
-- line2
-- city
-- state
-- postalCode
-- country
-- latitude
-- longitude
+Stores customer-owned address records and default-address rules.
 
 ### notifications
-Tracks push, in-app, and email notifications.
-
-Suggested fields:
-- id
-- userId
-- type
-- title
-- body
-- isRead
-- createdAt
+Stores notification records and user-facing alerts.
 
 ### support_tickets
-Stores support requests and resolution history.
+Stores user support requests and admin handling.
 
-Suggested fields:
-- id
-- userId
-- subject
-- message
-- status
-- priority
-- createdAt
+### service_requests
+Stores helper requests to create or publish services for approval.
 
-### availability
-Tracks helper availability windows and booking slots.
+## Source of truth
 
-Suggested fields:
-- id
-- helperId
-- startTime
-- endTime
-- isBooked
-
-### roles
-Defines high-level access roles.
-
-Suggested fields:
+The current Prisma schema and backend service logic are the authoritative sources for the actual persisted model. This document is a high-level summary only, not a replacement for the schema itself.
 - id
 - name
 - description

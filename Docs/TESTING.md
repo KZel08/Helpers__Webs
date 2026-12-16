@@ -1,53 +1,59 @@
 # Testing Strategy
 
-## Testing Objectives
+The current repository already includes backend Jest tests and a working local build. The project is therefore verified for a subset of current behavior, while broader end-to-end and production coverage remains follow-up work.
 
-The platform should be tested at three levels:
+## Verified current state
 
-- Unit tests for business logic and helpers
-- Integration tests for database and API behavior
-- End-to-end tests for critical user flows
+The following checks were run in the current workspace:
 
-## Recommended Test Types
+```bash
+cd backend && npm run build && npm test -- --runInBand
+cd frontend && npm run build
+```
 
-### Unit Tests
+Result:
 
-Use unit tests for:
+- backend: 4/4 test suites passed
+- backend: 25/25 tests passed
+- frontend: Vite production build succeeded
 
-- Auth service logic
-- Booking validation logic
-- Payment status handling
-- Notification formatting
-- Role and permission checks
+## Current coverage areas
 
-### Integration Tests
+The current backend tests cover core service logic in the repository and currently include auth, booking, and payment validation scenarios.
 
-Use integration tests for:
+## Recommended follow-up testing
 
-- API endpoint behavior
-- Prisma database interactions
-- Authentication flow with protected routes
-- Payment callback handling
+### Unit and integration tests
 
-### End-to-End Tests
+- auth service logic
+- booking validation logic
+- payment status handling
+- role and permission checks
+- user address ownership logic
 
-Cover major workflows such as:
+### End-to-end tests
 
-- Register -> login -> browse services -> create booking
-- Helper onboarding and document upload
-- Payment success and failure flows
-- Admin moderation operations
+- register -> login -> verify email
+- browse services and categories
+- create booking and select address
+- payment creation and verification flow
+- helper request and admin review flow
 
-## Suggested Tooling
+## Tooling guidance
 
 - Jest for backend unit and integration tests
 - Supertest for API testing
-- Playwright for frontend end-to-end testing
-- Prisma test database or isolated staging environment
+- Playwright for frontend end-to-end validation
+- isolated Prisma test database or staging environment for integration checks
 
-## Testing Checklist
+## Recommended testing checklist
 
-- All critical flows should have automated coverage
-- Tests should run in CI/CD before deployment
-- Failed payments and auth edge cases should be explicitly tested
-- Broken access control should be detected by integration tests
+- run backend build and tests before merge
+- run frontend build before release
+- cover critical auth, booking, payment, and admin flows
+- test failed payment and auth edge cases explicitly
+- validate access control for customer/helper/admin routes
+
+## Source of truth
+
+The current checked-in code and current local verification results are the benchmark for testing status. Historical or aspirational testing plans should be treated as future roadmap items unless the repo already contains the implementation and passing checks to support them.

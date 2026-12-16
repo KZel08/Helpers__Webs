@@ -1,0 +1,41 @@
+replicaCount: 2
+
+image:
+  backend:
+    repository: ghcr.io/org/helpers-backend
+    tag: latest
+    pullPolicy: IfNotPresent
+  frontend:
+    repository: ghcr.io/org/helpers-frontend
+    tag: latest
+    pullPolicy: IfNotPresent
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/limit-rps: "20"
+  hosts:
+    - host: api.helpers.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: helpers-tls
+      hosts:
+        - api.helpers.example.com
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    cpu: 1000m
+    memory: 512Mi

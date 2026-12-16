@@ -1,59 +1,45 @@
 # API Documentation
 
+This document reflects the current API surface present in the checked-in backend source and the current frontend client. It is intentionally limited to what is verified in the codebase today.
+
 ## Base URL
 
 ```text
-Development: http://localhost:3000
-Production: https://api.yourdomain.com
+Development: http://localhost:3000/api
+Production: configured by the deployment environment
 ```
 
-## Authentication
+## Authentication and session flow
 
-The platform uses JWT access tokens and refresh tokens.
+The backend uses JWT-based access tokens plus refresh tokens stored on the client. The frontend client in `frontend/src/lib/api.ts` injects the access token into the `Authorization` header and attempts an automatic refresh flow on `401` responses.
 
-### Authentication Flow
+## Current verified endpoints
 
-1. Register or login with email/password or Google OAuth.
-2. Receive access and refresh tokens.
-3. Attach the access token to the `Authorization: Bearer <token>` header.
-4. Use the refresh token endpoint to rotate tokens when needed.
+### Auth
 
-### Token Response Example
-
-```json
-{
-  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9",
-  "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9",
-  "user": {
-    "id": "user_123",
-    "email": "customer@example.com",
-    "role": "customer"
-  }
-}
-```
-
-## Auth Endpoints
-
-### Register
+#### Register
 
 ```http
-POST /auth/register
+POST /api/auth/register
 Content-Type: application/json
 ```
 
 ```json
 {
-  "name": "Aisha Khan",
+  "firstName": "Aisha",
+  "lastName": "Khan",
   "email": "aisha@example.com",
   "password": "StrongPass123!",
-  "role": "customer"
+  "phone": "+919999999999"
 }
 ```
 
-### Login
+The backend creates the user, generates an email verification OTP, and logs it in development mode.
+
+#### Login
 
 ```http
-POST /auth/login
+POST /api/auth/login
 Content-Type: application/json
 ```
 
@@ -64,43 +50,53 @@ Content-Type: application/json
 }
 ```
 
-### Google OAuth
+Returns user data plus access and refresh tokens.
+
+#### Verify email
 
 ```http
-POST /auth/google
+POST /api/auth/verify-email
 Content-Type: application/json
 ```
 
 ```json
 {
-  "token": "google-id-token"
+  "email": "aisha@example.com",
+  "otp": "123456"
 }
 ```
 
-### Logout
+#### Refresh token
 
 ```http
-POST /auth/logout
+POST /api/auth/refresh
+Content-Type: application/json
+```
+
+```json
+{
+  "refreshToken": "PASTE_REFRESH_TOKEN_HERE"
+}
+```
+
+#### Logout
+
+```http
+POST /api/auth/logout
 Authorization: Bearer <access_token>
 ```
 
-### Refresh Token
+#### Get current user
 
 ```http
-POST /auth/refresh
-Content-Type: application/json
+GET /api/auth/me
+Authorization: Bearer <access_token>
 ```
 
-```json
-{
-  "refreshToken": "..."
-}
-```
-
-### Forgot Password
+#### Forgot password
 
 ```http
-POST /auth/forgot-password
+POST /api/auth/forgot-password
 Content-Type: application/json
 ```
 
@@ -110,153 +106,114 @@ Content-Type: application/json
 }
 ```
 
-### Reset Password
+#### Reset password
 
 ```http
-POST /auth/reset-password
+POST /api/auth/reset-password
 Content-Type: application/json
 ```
 
 ```json
 {
-  "token": "reset-token",
+  "token": "PASTE_RESET_TOKEN_HERE",
   "password": "NewStrongPass123!"
 }
 ```
 
-## User Endpoints
-
-### Get current user
+### Categories
 
 ```http
-GET /users/me
-Authorization: Bearer <access_token>
+GET /api/categories
 ```
 
-### Update profile
+The current frontend `useCategories` hook reads this list and supports loading, empty, and retry states.
+
+### Services
 
 ```http
-PUT /users/profile
-Authorization: Bearer <access_token>
+GET /api/services?page=1&limit=10&categoryId=...&search=...
+GET /api/services/:id
 ```
 
-### Delete user
+These are the current backend service-list and service-detail routes. The frontend `useServices` and `useService` hooks are wired to them.
+
+### Users and addresses
 
 ```http
-DELETE /users
-Authorization: Bearer <access_token>
+POST /api/users/addresses
+GET /api/users/addresses
+GET /api/users/addresses/:id
+PUT /api/users/addresses/:id
+DELETE /api/users/addresses/:id
 ```
 
-## Helper Endpoints
+The backend enforces address ownership and default-address behavior. The frontend UI still does not fully expose this flow yet.
 
-### List helpers
+### Service requests
 
 ```http
-GET /helpers
+POST /api/services/requests
+GET /api/services/requests
 ```
 
-### Get helper profile
+These are helper-only flows in the current source.
+
+### Bookings
 
 ```http
-GET /helpers/:id
+POST /api/bookings
+GET /api/bookings?role=customer
+GET /api/bookings/:id
+PUT /api/bookings/:id
+DELETE /api/bookings/:id
 ```
 
-### Update helper profile
+Current booking creation and lifecycle logic is present in the backend, but the frontend still uses partial static/demo flows in the app shell.
+
+### Payments
 
 ```http
-PUT /helpers/profile
-Authorization: Bearer <access_token>
+POST /api/payments/create
+POST /api/payments/verify
+GET /api/payments/history
 ```
 
-### Upload helper documents
+The backend validates ownership, duplicate payments, and cancelled bookings. The payment flow is not yet a live frontend checkout experience.
+
+### Admin
 
 ```http
-POST /helpers/documents
-Authorization: Bearer <access_token>
-Content-Type: multipart/form-data
+GET /api/admin/stats
+GET /api/admin/users
+GET /api/admin/bookings
+GET /api/admin/tickets
+GET /api/admin/service-requests
+PUT /api/admin/service-requests/:id/review
+GET /api/admin/categories
+POST /api/admin/categories
+PUT /api/admin/categories/:id
+DELETE /api/admin/categories/:id
+POST /api/admin/services
+PUT /api/admin/helpers/:id/verify
 ```
 
-## Service Endpoints
+These are active backend routes with admin-role enforcement.
 
-### List services
+## Request and response pattern
 
-```http
-GET /services
-```
+The current backend is not a single global response envelope for every route. The frontend client expects the backend to return a success envelope for the API wrapper, and it handles standard Nest exceptions when requests fail.
 
-### Get service by ID
+## Important implementation notes
 
-```http
-GET /services/:id
-```
+- Email OTP delivery is currently a development log flow, not a live SMTP sender.
+- Razorpay is still a stubbed dev flow in the current source; the runtime call path is not the production provider flow yet.
+- Google OAuth is not completed as a live provider integration in the current backend source.
+- The frontend and backend are not yet fully aligned for booking, payment, address, helper onboarding, and admin UI flows.
 
-### Create service
+## Source of truth
 
-```http
-POST /services
-Authorization: Bearer <access_token>
-```
+The current backend source and frontend client code are the source of truth for the actual API contract. Historical docs and older notes are only historical context unless the current code still preserves the same behavior.
 
-### Update service
-
-```http
-PUT /services/:id
-Authorization: Bearer <access_token>
-```
-
-### Delete service
-
-```http
-DELETE /services/:id
-Authorization: Bearer <access_token>
-```
-
-## Booking Endpoints
-
-### Create booking
-
-```http
-POST /bookings
-Authorization: Bearer <access_token>
-```
-
-### List bookings
-
-```http
-GET /bookings
-Authorization: Bearer <access_token>
-```
-
-### Update booking
-
-```http
-PUT /bookings/:id
-Authorization: Bearer <access_token>
-```
-
-### Delete booking
-
-```http
-DELETE /bookings/:id
-Authorization: Bearer <access_token>
-```
-
-## Review Endpoints
-
-### Create review
-
-```http
-POST /reviews
-Authorization: Bearer <access_token>
-```
-
-### Get reviews for a helper
-
-```http
-GET /reviews/:helperId
-```
-
-## Payment Endpoints
 
 ### Create payment order
 

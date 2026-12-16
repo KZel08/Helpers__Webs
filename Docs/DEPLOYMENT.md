@@ -1,6 +1,18 @@
 # Deployment Guide
 
-## Environment Strategy
+This document is operational guidance for future deployment work. It does not describe a live production deployment already in place in the current workspace.
+
+## Current execution reality
+
+The current repository is verified to build locally:
+
+- backend build succeeds
+- backend tests pass
+- frontend production build succeeds
+
+The project is therefore ready for local validation and iterative deployment work, but it is not documented here as a fully live production environment.
+
+## Environment strategy
 
 Use separate environments for development, staging, and production.
 
@@ -8,60 +20,21 @@ Use separate environments for development, staging, and production.
 - Staging: pre-production mirror of production
 - Production: customer-facing environment
 
-## Frontend Deployment
+## Recommended deploy targets
 
-### Option 1: Firebase Hosting
+### Frontend
 
-Recommended for fast static hosting and CDN support.
+- Vite static build output can be served via a static host such as Netlify, Cloudflare Pages, or Firebase Hosting.
 
-```bash
-firebase login
-firebase init hosting
-firebase deploy
-```
+### Backend
 
-### Option 2: Cloudflare Pages
+- NestJS can be deployed via container orchestration or a Node host such as Railway, Cloud Run, or a managed VM service.
 
-Good option for edge delivery and simple static build pipelines.
+### Database
 
-## Backend Deployment
+- PostgreSQL should be managed via a hosted database provider such as Supabase, Neon, or a managed PostgreSQL service.
 
-### Option 1: Google Cloud Run
-
-Suitable for containerized NestJS deployments with autoscaling.
-
-Recommended steps:
-
-1. Containerize the NestJS application.
-2. Build and push the image to Google Container Registry or Artifact Registry.
-3. Deploy to Cloud Run.
-4. Configure environment variables and secrets.
-
-### Option 2: Railway
-
-Simpler deployment flow for smaller teams.
-
-## Database Deployment
-
-### Option 1: Supabase PostgreSQL
-
-Best for managed PostgreSQL with easy dashboard administration.
-
-### Option 2: Neon PostgreSQL
-
-Great for serverless and branch-based development workflows.
-
-## CI/CD Pipeline
-
-A recommended pipeline is:
-
-```text
-GitHub -> GitHub Actions -> Build -> Test -> Deploy to Cloud Run / Railway -> Deploy frontend to Firebase or Cloudflare Pages
-```
-
-## Required Environment Variables
-
-Ensure all production secrets are stored securely in CI/CD secrets or cloud secret management.
+## Required environment variables
 
 ```env
 DATABASE_URL=
@@ -71,42 +44,29 @@ GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 RAZORPAY_KEY=
 RAZORPAY_SECRET=
+SMTP_HOST=
+SMTP_PORT=
 SMTP_USER=
 SMTP_PASS=
-FIREBASE_CONFIG=
+SMTP_FROM=
 CLOUDINARY_URL=
+FIREBASE_CONFIG=
 ```
 
-## Security Checklist
+## Operational checklist
 
 - Enable HTTPS only
 - Use strong JWT secrets
 - Restrict database access by IP or service account
 - Rotate OAuth and payment credentials regularly
 - Store secrets in a secure manager, not in source control
+- Configure migration automation in CI/CD
+- Add monitoring and alerting for failed bookings, payments, and auth events
 
-## Monitoring and Logging
+## Production readiness note
 
-- Centralize logs for backend services
-- Track failed payments and booking errors
-- Monitor API latency and error rates
-- Configure alerts for deployment failures
+Email delivery, Google OAuth, Razorpay live checkout, SMS, and Firebase are not fully implemented as production integrations in the current source. These should be treated as follow-up deployment tasks, not as already complete features.
 
-## Containerization and Operational Readiness
+## Source of truth
 
-A production-ready deployment should include:
-
-- Dockerfiles for frontend and backend services
-- Health check endpoints such as `/health`
-- Environment-specific configs for development, staging, and production
-- Database migration automation in CI/CD pipelines
-- Backup and restore procedures for PostgreSQL
-
-## Recommended Production Checklist
-
-- Verify HTTPS is enforced
-- Ensure API secrets are stored in managed secret storage
-- Configure rate limiting and request throttling
-- Set up automated backups for the database
-- Enable observability with logs, metrics, and alerts
-- Test rollback and incident recovery procedures
+The current workspace build and test results are the authoritative basis for whether the application is ready for local validation, staging, or production operations. Future deployment plans should be validated against those current checks.

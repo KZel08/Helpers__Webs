@@ -1,185 +1,84 @@
 # Helpers Platform Documentation
 
-## Executive Summary
+This repository contains a working NestJS backend and a partially integrated Vite React frontend. The project is not a fully finished production marketplace, but the current source does implement several core backend flows and a subset of live frontend data integration.
 
-Helpers is an enterprise-ready marketplace platform for connecting customers with verified local helpers across home, business, and personal services. The platform is designed to support secure onboarding, service discovery, booking operations, payments, reviews, notifications, and admin oversight in a modular and scalable architecture.
+## Current verified status
 
-## Product Scope
+### Backend status
 
-The platform covers the following core business workflows:
+The current backend implements and validates:
 
-- Customer registration, authentication, and profile management
-- Helper onboarding, verification, and profile management
-- Service catalog creation and discovery
-- Booking request lifecycle management
-- Secure payment processing and payment history
-- Review and rating flows
-- Notification delivery and support communication
-- Admin dashboard and reporting operations
+- authentication and JWT session flow
+- email verification OTP flow
+- refresh/logout/session management
+- address CRUD with ownership enforcement
+- categories and service listing/detail APIs
+- booking creation, role-based booking lifecycle, and cancellation rules
+- payment order creation and verification logic
+- service-request and admin review flow
 
-## Business Goals
+### Frontend status
 
-- Reduce friction in finding and booking trusted local services
-- Provide helpers with a reliable operational dashboard
-- Offer secure and auditable payment handling
-- Enable future expansion into premium services, subscriptions, and marketplace analytics
+The current frontend is connected to:
 
-## Recommended Tech Stack
+- auth flow
+- categories API
+- services API and search/filter/pagination behavior
 
-### Frontend
+The frontend is not yet complete for:
 
-- React 19
-- Vite
-- TypeScript
-- Tailwind CSS
-- React Router
-- TanStack Query
-- Axios
-- Framer Motion
+- live customer address management UI
+- live booking creation flow
+- live payment checkout UI
+- helper onboarding/KYC/document flow
+- admin UI
 
-### Backend
+## Project structure
 
-- Node.js
-- NestJS
-- TypeScript
-- Prisma ORM
-- PostgreSQL
-- Redis (recommended for caching and session support)
+- `backend/`: NestJS API, Prisma schema, service logic, tests
+- `frontend/`: React app with auth and API client layers
+- `Docs/`: project documentation used for current status, API docs, deployment, and product guidance
 
-### Why NestJS
+## Current source-of-truth documents
 
-- Strong enterprise-oriented architecture
-- Dependency Injection and modular development
-- Guard and interceptor-based auth flows
-- Built-in validation and robust DTOs
-- Swagger/OpenAPI support for API documentation
-- Excellent path for scaling and team-based development
+- [Docs/current-status.md](current-status.md)
+- [Docs/status.md](status.md)
+- [Docs/API.md](API.md)
+- [Docs/ARCHITECTURE.md](ARCHITECTURE.md)
+- [Docs/ROADMAP.md](ROADMAP.md)
 
-## External Integrations
+## Current implementation notes
 
-- Google OAuth for social sign-in
-- Firebase Cloud Messaging for push notifications
-- Razorpay for online payments and UPI/card support
-- Google Cloud Storage or Cloudinary for media uploads
-- SMTP-based email delivery
-- Optional SMS gateway for OTP or booking alerts
+- The backend is the most complete layer at the moment.
+- The frontend relies on live backend data for auth, categories, and services.
+- Some product features remain demo or static UI while the backend contract is already in place.
+- Email OTP delivery, Razorpay, Google OAuth, SMS, and other external integrations are still not fully production-ready from the current source.
 
-## System Architecture
+## Verified build/test state
 
-The application is composed of the following layers:
-
-- Client application for customers, helpers, and admins
-- API server with modular domain services
-- PostgreSQL database managed through Prisma
-- External cloud and payment services for authentication, messaging, media, and transactions
-
-## Module Map
-
-- Auth Module
-- User Module
-- Helper Module
-- Service Module
-- Category Module
-- Booking Module
-- Payment Module
-- Review Module
-- Notification Module
-- Upload Module
-- Support Module
-- Admin Module
-
-## Documentation Map
-
-- API reference: [Docs/API.md](API.md)
-- Database design: [Docs/DATABASE.md](DATABASE.md)
-- Deployment guide: [Docs/DEPLOYMENT.md](DEPLOYMENT.md)
-- Architecture overview: [Docs/ARCHITECTURE.md](ARCHITECTURE.md)
-- Contribution guide: [Docs/CONTRIBUTING.md](CONTRIBUTING.md)
-- Security policy: [Docs/SECURITY.md](SECURITY.md)
-- Testing strategy: [Docs/TESTING.md](TESTING.md)
-- Product roadmap: [Docs/ROADMAP.md](ROADMAP.md)
-
-## Environment Variables
-
-```env
-DATABASE_URL=
-JWT_SECRET=
-JWT_REFRESH_SECRET=
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
-RAZORPAY_KEY=
-RAZORPAY_SECRET=
-SMTP_USER=
-SMTP_PASS=
-FIREBASE_CONFIG=
-CLOUDINARY_URL=
-```
-
-## Local Development Setup
-
-### Prerequisites
-
-- Node.js 20+
-- PostgreSQL 16+
-- npm or pnpm
-
-### Install dependencies
+These checks were run in the current workspace:
 
 ```bash
-cd server
-npm install
-
-cd ../client
-npm install
+cd backend && npm run build && npm test -- --runInBand
+cd frontend && npm run build
 ```
 
-### Run locally
+Result:
 
-```bash
-cd server
-npm run dev
-```
+- backend: 4/4 test suites passed, 25/25 tests passed
+- frontend: Vite production build succeeded
 
-```bash
-cd client
-npm run dev
-```
+## Recommended next development area
 
-### Database setup
+The current backend already supports the customer vertical more completely than the frontend does. The next priority is to complete the customer journey end-to-end:
 
-```bash
-cd server
-npx prisma migrate dev
-npx prisma generate
-```
+1. address UI and selection
+2. booking creation
+3. booking list/detail/cancellation
+4. payment UI and provider checkout
+5. helper onboarding and request flow
+6. admin UI
 
-## Deployment Targets
+## Documentation note
 
-### Frontend
-
-- Firebase Hosting
-- Cloudflare Pages
-
-### Backend
-
-- Google Cloud Run
-- Railway
-
-### Database
-
-- Supabase PostgreSQL
-- Neon PostgreSQL
-
-## CI/CD Flow
-
-```text
-GitHub -> GitHub Actions -> Build/Test -> Deploy Backend -> Deploy Frontend
-```
-
-## Recommended Next Steps
-
-1. Finalize the Prisma schema and domain model.
-2. Implement authentication and role-based authorization.
-3. Deliver core CRUD modules for users, helpers, services, and bookings.
-4. Add Swagger/OpenAPI documentation and automated API validation.
-5. Configure CI/CD and production secrets management.
+This repository does not currently represent a fully finished production operation. Documentation should therefore reflect the implemented code, documented build/test results, and the remaining product gaps rather than aspirational or stale assumptions.

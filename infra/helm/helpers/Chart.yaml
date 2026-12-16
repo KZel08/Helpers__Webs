@@ -1,0 +1,6 @@
+apiVersion: v2
+name: helpers
+description: Helpers marketplace Helm chart (backend + frontend + ingress)
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
